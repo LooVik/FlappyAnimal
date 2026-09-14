@@ -45,13 +45,29 @@ bool Profile::load(const std::filesystem::path& path) {
             if (!parse_int(value, version)) return false;
         } else if (key == "best_standard") {
             if (!parse_int(value, parsed.best_standard)) return false;
+        } else if (key == "selected_skin") {
+            if (!parse_int(value, parsed.selected_skin)) return false;
+        } else if (key == "sound_on") {
+            // Stored as 0/1 rather than "true"/"false" so the file format stays
+            // one thing — integers — and parse_int keeps doing the validating.
+            int flag = 0;
+            if (!parse_int(value, flag)) return false;
+            parsed.sound_on = (flag != 0);
         }
         // Unknown keys are skipped on purpose: a newer build's save should
         // still load in an older build, minus the fields it does not know.
     }
 
-    if (version != kSchemaVersion)   return false;
+    // Forwards from any older schema, but never from a newer one.
+    //
+    // Reading old is safe: `parsed` started at the defaults, so a v1 file that
+    // never mentions selected_skin simply leaves it at 0. Reading NEW is not —
+    // a future version may have changed what an existing key means, and
+    // misreading a field is worse than ignoring the file.
+    if (version < 1 || version > kSchemaVersion) return false;
+
     if (parsed.best_standard < 0)    return false;   // impossible; distrust it
+    if (parsed.selected_skin < 0)    return false;   // likewise
 
     *this = parsed;   // only now do we accept it
     return true;
@@ -80,7 +96,9 @@ bool Profile::save(const std::filesystem::path& path) const {
         if (!out) return false;
 
         out << "version="       << kSchemaVersion << '\n'
-            << "best_standard=" << best_standard  << '\n';
+            << "best_standard=" << best_standard  << '\n'
+            << "selected_skin=" << selected_skin  << '\n'
+            << "sound_on="      << (sound_on ? 1 : 0) << '\n';
 
         if (!out) return false;
     }   // scope ends: the file is CLOSED here, which must happen before the

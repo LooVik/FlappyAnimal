@@ -18,6 +18,9 @@ add_library(flappy SHARED
 
     ${REPO_ROOT}/src/app/time_step.cpp
     ${REPO_ROOT}/src/app/run.cpp
+    ${REPO_ROOT}/src/app/screen.cpp
+    ${REPO_ROOT}/src/app/sky.cpp
+    ${REPO_ROOT}/src/app/skin.cpp
 
     ${REPO_ROOT}/src/gameplay/player.cpp
     ${REPO_ROOT}/src/gameplay/gate_generator.cpp

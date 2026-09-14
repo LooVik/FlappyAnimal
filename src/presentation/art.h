@@ -2,6 +2,10 @@
 
 #include <SFML/Graphics.hpp>
 
+#include "app/sky.h"
+#include "app/skin.h"
+
+#include <array>
 #include <string>
 
 namespace flappy {
@@ -28,15 +32,34 @@ struct ButtonSkin {
 };
 
 struct Art {
-    sf::Texture bird;        // 64x16 atlas: four 16x16 animation frames
+    // Every skin, indexed the same way as the table in app/skin.h. All of them
+    // are 64x16 atlases of four 16x16 frames, so nothing that draws a bird has
+    // to care which one is selected.
+    std::array<sf::Texture, kSkinCount> birds;
     sf::Texture pipe;        // whole 32x80 cell: cap, shaft, cap
     sf::Texture pipe_body;   // just the 32x48 shaft, repeating
-    sf::Texture background;  // 256x256, repeating
+    // One 256x256 city skyline per time of day, indexed by SkyPhase. The art is
+    // the same scene in four palettes, which is what lets them cross-fade into
+    // each other instead of looking like four different places.
+    std::array<sf::Texture, kSkyPhaseCount> sky;
+
+    // The colour at the very top and the very bottom of each sky image,
+    // sampled from the pixels at load time rather than typed in by hand — so
+    // they cannot drift if the art is swapped.
+    //
+    // These paint the area outside the 1080x1920 play field on screens that are
+    // not exactly 9:16. The play field itself never changes shape, because in
+    // this game nothing can be cropped: gates enter at the right edge, and the
+    // ceiling and floor are collision boundaries. So the frame is extended with
+    // scenery instead of stretched, cropped, or left black.
+    std::array<sf::Color, kSkyPhaseCount> sky_high;   // above the image
+    std::array<sf::Color, kSkyPhaseCount> sky_low;    // below the ground line
 
     // UI buttons. Colour carries meaning here: green goes, blue is neutral,
     // red backs out.
-    ButtonSkin button_green;   // PLAY, RETRY
-    ButtonSkin button_blue;    // LEADERBOARD
+    ButtonSkin button_green;   // PLAY, RETRY, RESUME
+    ButtonSkin button_blue;    // LEADERBOARD, PAUSE
+    ButtonSkin button_orange;  // SKINS
     ButtonSkin button_red;     // HOME, CLOSE
 
     //Fonts

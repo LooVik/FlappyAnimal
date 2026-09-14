@@ -23,5 +23,13 @@ namespace flappy {
         std::optional<sf::Sound> hit;
 
         bool load(const std::string& asset_dir);
+
+        // Silence or restore every sound at once.
+        //
+        // Volume rather than a flag checked at each call site: there are three
+        // sounds and half a dozen play() calls, and a rule enforced in one
+        // place cannot be forgotten at the seventh. Adding a fourth sound later
+        // gets muting for free.
+        void set_muted(bool muted);
     };
 }

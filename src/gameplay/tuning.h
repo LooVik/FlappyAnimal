@@ -24,6 +24,20 @@ namespace flappy {
         float gate_margin   = 160.0f;  //keeps a gap clear of the screen edge
         float max_gap_shift = 320.0f;   // reachability cap between consecutive gates
 
+        // Where a gate is born and where it is retired, in world x.
+        //
+        // Deliberately NOT reference_width and 0. The camera is as wide as the
+        // device screen, so an iPad or an unfolded Fold sees well past x=1080
+        // on the right and below x=0 on the left. Spawning at the design edge
+        // would pop gates into existence in the middle of a wide screen, and
+        // retiring there would delete them while they were still visible.
+        //
+        // These are CONSTANTS, not derived from the window: every device must
+        // generate the identical course from a seed. Only how much of it is on
+        // screen at once differs.
+        float gate_spawn_x  =  2400.0f;
+        float gate_retire_x =  -760.0f;
+
         //difficulty ramp, spec 5.2
         int ramp_every_points = 10;
         float scroll_speed_step = 20.0f;

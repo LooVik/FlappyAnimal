@@ -43,10 +43,14 @@ bool load_button(ButtonSkin& skin, const std::string& asset_dir, const std::stri
 }  // namespace
 
 bool Art::load(const std::string& asset_dir) {
-    // The bird atlas holds four frames side by side; we keep the whole strip
-    // and pick a frame with setTextureRect at draw time.
-    if (!load_pixel(bird, asset_dir + "/Player/StyleBird1/Bird1-1.png", false)) {
-        return false;
+    // Each bird atlas holds four frames side by side; we keep the whole strip
+    // and pick a frame with setTextureRect at draw time. All fourteen load at
+    // startup — they are 64x16 each, so the whole set is smaller than one of
+    // the backgrounds, and loading on demand would stutter the wardrobe.
+    for (int i = 0; i < kSkinCount; ++i) {
+        if (!load_pixel(birds[static_cast<std::size_t>(i)], asset_dir + skin_at(i).file, false)) {
+            return false;
+        }
     }
 
     // The pipe file is an 8-cell atlas of colour variants. We load ONE cell as
@@ -64,13 +68,38 @@ bool Art::load(const std::string& asset_dir) {
         return false;
     }
 
-    if (!load_pixel(background, asset_dir + "/Background/Background1.png", false)) {
-        return false;
+    // Backgrounds 1-6 are one city skyline in six palettes; 7-9 are a different
+    // scene entirely (green hills) and are not part of the cycle. These four
+    // read most clearly as day, sunset, night and the blue hour before dawn.
+    const std::string sky_files[kSkyPhaseCount] = {
+        "/Background/Background2.png",   // Day    — bright cyan, white clouds
+        "/Background/Background1.png",   // Sunset — orange
+        "/Background/Background6.png",   // Night  — near black, lit windows
+        "/Background/Background3.png",   // Dawn   — deep blue, pale clouds
+    };
+
+    for (int i = 0; i < kSkyPhaseCount; ++i) {
+        const std::size_t s = static_cast<std::size_t>(i);
+
+        if (!load_pixel(sky[s], asset_dir + sky_files[i], false)) {
+            return false;
+        }
+
+        // Read back the edge colours so the off-screen fill matches whatever
+        // art is in the file. Done once at startup; copyToImage is a GPU
+        // readback and has no business in a frame.
+        const sf::Image image = sky[s].copyToImage();
+        const unsigned  w     = image.getSize().x;
+        const unsigned  h     = image.getSize().y;
+
+        sky_high[s] = image.getPixel({w / 2u, 0u});
+        sky_low[s]  = image.getPixel({w / 2u, h - 1u});
     }
 
-    if (!load_button(button_green, asset_dir, "green") ||
-        !load_button(button_blue,  asset_dir, "blue")  ||
-        !load_button(button_red,   asset_dir, "red")) {
+    if (!load_button(button_green,  asset_dir, "green")  ||
+        !load_button(button_blue,   asset_dir, "blue")   ||
+        !load_button(button_orange, asset_dir, "orange") ||
+        !load_button(button_red,    asset_dir, "red")) {
         return false;
     }
 

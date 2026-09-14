@@ -61,6 +61,9 @@ FetchContent_MakeAvailable(SFML)
 add_library(flappy_core
     src/app/time_step.cpp
     src/app/run.cpp
+    src/app/screen.cpp
+    src/app/sky.cpp
+    src/app/skin.cpp
     src/gameplay/player.cpp
     src/gameplay/gate_generator.cpp
     src/gameplay/gate_field.cpp
@@ -91,6 +94,9 @@ if(NOT FLAPPY_IOS)
         tests/test_profile.cpp
         tests/test_medal.cpp
         tests/test_button.cpp
+        tests/test_screen.cpp
+        tests/test_sky.cpp
+        tests/test_skin.cpp
     )
     target_link_libraries(flappy_tests PRIVATE flappy_core doctest::doctest)
     add_test(NAME flappy_tests COMMAND flappy_tests)

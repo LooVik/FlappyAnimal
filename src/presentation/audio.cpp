@@ -14,6 +14,23 @@ namespace flappy {
             }
             return true;
         }
+
+        // The designed loudness of each sound, relative to each other. Named
+        // constants rather than numbers typed into load(), because set_muted
+        // has to restore these exact values — a mute that came back at 100 for
+        // everything would quietly undo the mix.
+        constexpr float kFlapVolume  = 55.0f;
+        constexpr float kScoreVolume = 80.0f;
+        constexpr float kHitVolume   = 90.0f;
+    }
+
+    void Audio::set_muted(bool muted)
+    {
+        const float scale = muted ? 0.0f : 1.0f;
+
+        if (flap)  flap->setVolume(kFlapVolume  * scale);
+        if (score) score->setVolume(kScoreVolume * scale);
+        if (hit)   hit->setVolume(kHitVolume   * scale);
     }
 
     bool Audio::load(const std::string& asset_dir) 
@@ -37,9 +54,7 @@ namespace flappy {
         score.emplace(score_buffer);
         hit.emplace(hit_buffer);
 
-        flap->setVolume(55.0f);
-        score->setVolume(80.0f);
-        hit->setVolume(90.0f);
+        set_muted(false);   // applies the mix above
 
         return true;
     }
