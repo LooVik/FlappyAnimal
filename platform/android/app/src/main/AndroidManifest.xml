@@ -9,33 +9,30 @@
          Kotlin at all. Android launches NativeActivity, which loads our .so
          directly. That is why there is no Activity class to write. -->
     <application android:label="@string/app_name"
-                 android:icon="@drawable/sfml_logo"
+                 android:icon="@mipmap/ic_launcher"
                  android:hasCode="false"
                  android:allowBackup="true">
 
+    <!-- Every configuration change we promise to handle ourselves.
+         Anything NOT listed here makes Android destroy and recreate
+         the activity — which for this app means the process restarts
+         and the player loses the run they were in the middle of.
+
+         smallestScreenSize and screenLayout are the fold-specific
+         ones. Unfolding a Z Fold changes both, and without them an
+         unfold mid-game would look like a crash. orientation and
+         screenSize alone do not cover it.
+
+         density is here because unfolding can also switch display
+         density, and uiMode because dark mode or car/desk docking
+         would otherwise restart us too. -->
+    <!-- Declares this app handles arbitrary window sizes. Without it
+         large-screen Android may letterbox the whole app in a
+         compatibility box of its own, on top of our own scaling. -->
     <activity android:name="android.app.NativeActivity"
               android:label="@string/app_name"
-              android:icon="@drawable/sfml_logo"
               android:screenOrientation="portrait"
-
-              <!-- Every configuration change we promise to handle ourselves.
-                   Anything NOT listed here makes Android destroy and recreate
-                   the activity — which for this app means the process restarts
-                   and the player loses the run they were in the middle of.
-
-                   smallestScreenSize and screenLayout are the fold-specific
-                   ones. Unfolding a Z Fold changes both, and without them an
-                   unfold mid-game would look like a crash. orientation and
-                   screenSize alone do not cover it.
-
-                   density is here because unfolding can also switch display
-                   density, and uiMode because dark mode or car/desk docking
-                   would otherwise restart us too. -->
               android:configChanges="keyboardHidden|orientation|screenSize|smallestScreenSize|screenLayout|density|uiMode"
-
-              <!-- Declares this app handles arbitrary window sizes. Without it
-                   large-screen Android may letterbox the whole app in a
-                   compatibility box of its own, on top of our own scaling. -->
               android:resizeableActivity="true"
               android:exported="true">
 

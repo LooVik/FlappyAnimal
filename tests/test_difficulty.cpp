@@ -59,7 +59,7 @@ TEST_CASE("a gate keeps the gap it was born with when difficulty ramps") {
     GateField  field;
     field.reset(1u);
 
-    field.step(tuning, 1.0f / 60.0f, tuning.scroll_speed, tuning.gate_gap);
+    field.step(tuning, 1.0f / 60.0f, 0);
     const float born_with = field.gates[0].gap;
     CHECK(born_with == doctest::Approx(tuning.gate_gap));
 
@@ -69,8 +69,26 @@ TEST_CASE("a gate keeps the gap it was born with when difficulty ramps") {
 
     // ...but the gate already in flight must not change shape underneath them.
     for (int i = 0; i < 30; ++i) {
-        field.step(tuning, 1.0f / 60.0f,
-                   flappy::current_scroll_speed(tuning, 50), narrowed);
+        field.step(tuning, 1.0f / 60.0f, 50);
     }
     CHECK(field.gates[0].gap == doctest::Approx(born_with));
+}
+
+TEST_CASE("new pipes schedule the next spawn at the current score tier") {
+    const GameTuning tuning;
+    constexpr float dt = 1.0f / 60.0f;
+    const struct { int score; float seconds; } tiers[] = {
+        {0, 2.0f}, {9, 2.0f}, {10, 1.9f}, {19, 1.9f}, {20, 1.8f}, {29, 1.8f},
+        {30, 1.7f}, {49, 1.7f}, {50, 1.6f}, {79, 1.6f}, {80, 1.5f}, {99, 1.5f},
+        {100, 1.4f}, {100000, 1.4f}
+    };
+    for (const auto& tier : tiers) {
+        CAPTURE(tier.score);
+        GateField field;
+        field.reset(1u);
+        field.step(tuning, dt, tier.score);
+        CHECK(field.spawn_timer + dt == doctest::Approx(tier.seconds));
+        field.step(tuning, dt, 100000);
+        CHECK(field.spawn_timer + 2 * dt == doctest::Approx(tier.seconds));
+    }
 }

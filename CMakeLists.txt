@@ -19,10 +19,7 @@ set(CMAKE_RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin")
 # system of its own, so Xcode consumes this one directly.
 if(CMAKE_SYSTEM_NAME STREQUAL "iOS")
     set(FLAPPY_IOS TRUE)
-
-    # SFML refuses anything below 13.0, and this also becomes the minimum
-    # iOS version the App Store will offer the app to.
-    set(CMAKE_OSX_DEPLOYMENT_TARGET "13.0" CACHE STRING "" FORCE)
+    set(SFML_IOS_DEPLOYMENT_TARGET "${CMAKE_OSX_DEPLOYMENT_TARGET}")
 
     # Your Apple Developer Team ID (Membership page in the developer portal, a
     # 10-character string). Needed to sign a build for a real device; leave it
@@ -112,12 +109,28 @@ set(FLAPPY_APP_SOURCES
 if(FLAPPY_IOS)
     set(FLAPPY_IOS_DIR "${CMAKE_SOURCE_DIR}/platform/ios")
 
+    # SFML 3.1 predates mandatory UIKit scenes. Keep fetched sources untouched.
+    set(scene_dir "${CMAKE_CURRENT_BINARY_DIR}/sfml-scene")
+    get_target_property(window_sources sfml-window SOURCES)
+    foreach(file SFAppDelegate.mm SFViewController.mm WindowImplUIKit.mm)
+        set(original "${sfml_SOURCE_DIR}/src/SFML/Window/iOS/${file}")
+        configure_file("${original}" "${scene_dir}/${file}" COPYONLY)
+        list(REMOVE_ITEM window_sources "${original}")
+        list(APPEND window_sources "${scene_dir}/${file}")
+    endforeach()
+    set(scene_patch "${FLAPPY_IOS_DIR}/sfml-scene.patch")
+    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${scene_patch}")
+    execute_process(COMMAND patch -p1 -i "${scene_patch}"
+        WORKING_DIRECTORY "${scene_dir}" COMMAND_ERROR_IS_FATAL ANY)
+    set_property(TARGET sfml-window PROPERTY SOURCES "${window_sources}")
+
     # iOS will not run a bare executable — only an .app bundle. MACOSX_BUNDLE
     # is what turns the target into one. The storyboard and the assets folder
     # are listed as sources so Xcode puts them in the Copy Bundle Resources
     # phase; the RESOURCE property below is what marks them as such.
     add_executable(flappy MACOSX_BUNDLE
         ${FLAPPY_APP_SOURCES}
+        "${FLAPPY_IOS_DIR}/Assets.xcassets"
         "${FLAPPY_IOS_DIR}/LaunchScreen.storyboard"
         "${CMAKE_SOURCE_DIR}/assets"
     )
@@ -129,8 +142,9 @@ if(FLAPPY_IOS)
         # bundle root — which is exactly where SFML looks, because it chdir's
         # into the bundle's resource path before main() runs. That is why
         # art.load("assets") is the same line on all three platforms.
-        RESOURCE "${FLAPPY_IOS_DIR}/LaunchScreen.storyboard;${CMAKE_SOURCE_DIR}/assets"
+        RESOURCE "${FLAPPY_IOS_DIR}/Assets.xcassets;${FLAPPY_IOS_DIR}/LaunchScreen.storyboard;${CMAKE_SOURCE_DIR}/assets"
 
+        XCODE_ATTRIBUTE_ASSETCATALOG_COMPILER_APPICON_NAME "AppIcon"
         XCODE_ATTRIBUTE_PRODUCT_BUNDLE_IDENTIFIER "com.loovik.flappyanimals"
         XCODE_ATTRIBUTE_IPHONEOS_DEPLOYMENT_TARGET "${CMAKE_OSX_DEPLOYMENT_TARGET}"
         XCODE_ATTRIBUTE_TARGETED_DEVICE_FAMILY "1,2"   # 1 = iPhone, 2 = iPad
@@ -144,10 +158,7 @@ if(FLAPPY_IOS)
             XCODE_ATTRIBUTE_DEVELOPMENT_TEAM "${FLAPPY_IOS_TEAM_ID}")
     endif()
 
-    # SFML::Main provides the real main() that hands control to UIApplication,
-    # then calls ours on a worker thread. Same role as on Android, where it
-    # provides ANativeActivity_onCreate. Without it the app links but nothing
-    # ever starts.
+    # SFML::Main starts UIApplication. The scene starts the game on the main thread.
     target_link_libraries(flappy PRIVATE SFML::Main)
 else()
     add_executable(flappy ${FLAPPY_APP_SOURCES})

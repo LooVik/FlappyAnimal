@@ -3,7 +3,6 @@
 #include "app/skin.h"
 #include "app/run.h"
 #include "gameplay/collision.h"
-#include "gameplay/difficulty.h"
 #include "gameplay/scoring.h"
 #include "gameplay/tuning.h"
 
@@ -106,9 +105,7 @@ std::vector<float> trajectory(const GameTuning& tuning, std::uint32_t seed) {
         }
 
         run.player.step(tuning, dt);
-        run.field.step(tuning, dt,
-                       flappy::current_scroll_speed(tuning, run.score),
-                       flappy::current_gate_gap(tuning, run.score));
+        run.field.step(tuning, dt, run.score);
         run.score += flappy::score_passed_gates(tuning, run.field);
 
         path.push_back(run.player.y);
@@ -166,4 +163,17 @@ TEST_CASE("the collision body does not depend on the skin") {
         CHECK(again.w == body.w);
         CHECK(again.h == body.h);
     }
+}
+
+TEST_CASE("skin goals advance once per threshold and stop at the last bird") {
+    CHECK(flappy::next_skin(0) == 1);
+    CHECK(flappy::next_skin(2) == 1);
+    CHECK(flappy::next_skin(3) == 2);
+    CHECK(flappy::next_skin(12) - flappy::next_skin(2) == 3);
+    REQUIRE(flappy::kSkinCount == 16);
+    CHECK(flappy::next_skin(165) == 14);
+    CHECK(flappy::next_skin(179) == 14);
+    CHECK(flappy::next_skin(180) == 15);
+    CHECK(flappy::next_skin(199) == 15);
+    CHECK(flappy::next_skin(200) == flappy::kSkinCount);
 }

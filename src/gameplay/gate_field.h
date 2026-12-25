@@ -24,7 +24,7 @@ namespace flappy {
 
         void reset(std::uint32_t seed);
 
-        void step(const GameTuning& tuning, float dt, float scroll_speed, float gate_gap);
+        void step(const GameTuning& tuning, float dt, int score);
 
         int active_count() const;
 

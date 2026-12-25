@@ -1,4 +1,5 @@
 #include <SFML/Graphics.hpp>
+#include <SFML/Main.hpp>
 
 #include <algorithm>
 #include <cstdint>
@@ -252,10 +253,12 @@ flappy::Rect nudged(flappy::Rect r, float dx, float dy) {
     return r;
 }
 
-void draw_text(sf::RenderTarget& target, const sf::Font& font, const std::string& value, unsigned size, float cx, float cy) 
+void draw_text(sf::RenderTarget& target, const sf::Font& font, const std::string& value, unsigned size,
+               float cx, float cy, sf::Color color = sf::Color::White, float scale = 1.0f)
 {
     sf::Text text(font, value, size);
-    text.setFillColor(sf::Color::White);
+    text.setFillColor(color);
+    text.setScale({scale, scale});
     text.setOutlineColor(sf::Color(20, 20, 20));
     text.setOutlineThickness(static_cast<float>(size) * 0.12f);
 
@@ -329,32 +332,71 @@ void draw_panel(sf::RenderTarget& target, float cx, float mid_y, float w, float 
 }
 
 void draw_result(sf::RenderTarget& target, const flappy::Art& art, const flappy::GameTuning& tuning,
-                 int score, int best, const flappy::Button& retry, const flappy::Button& home,
+                 const flappy::Run& run, int best, const flappy::Button& retry, const flappy::Button& home,
                  const flappy::Button* held)
 {
-    const float cx      = tuning.reference_width * 0.5f;
-    const float panel_w = 800.0f;
-    const float panel_h = 900.0f;
-    const float mid_y   = tuning.reference_height * 0.45f;
+    const float cx = tuning.reference_width * 0.5f;
+    const sf::Color ink(50, 39, 59);
+    const sf::Color accent(172, 67, 17);
+    const sf::Color muted(90, 73, 78);
 
-    draw_panel(target, cx, mid_y, panel_w, panel_h);
+    // Stepped corners and a shallow lower lip match the pixel sprites.
+    const auto slab = [&](float width, float top, float height, float step, sf::Color color) {
+        sf::RectangleShape band({width - 2 * step, height});
+        band.setFillColor(color);
+        band.setPosition({cx - width / 2 + step, top});
+        target.draw(band);
+        band.setSize({width, height - 2 * step});
+        band.setPosition({cx - width / 2, top + step});
+        target.draw(band);
+    };
+    slab(880, 500, 896, 22, ink);
+    slab(856, 512, 872, 16, sf::Color(228, 173, 103));
+    slab(856, 512, 852, 16, sf::Color(255, 246, 216));
 
-    const float top = mid_y - panel_h * 0.5f;
+    const auto label = [&](const std::string& value, unsigned size, float x, float y, sf::Color color) {
+        sf::Text text(art.font, value, size);
+        text.setFillColor(color);
+        const auto bounds = text.getLocalBounds();
+        text.setOrigin(bounds.position + bounds.size * 0.5f);
+        text.setPosition({x, y});
+        target.draw(text);
+    };
 
-    draw_text(target, art.font, "GAME OVER", 56, cx, top + 90.0f);
-    draw_text(target, art.font, "SCORE", 32, cx, top + 220.0f);
-    draw_text(target, art.font, std::to_string(score), 72, cx, top + 295.0f);
-    draw_text(target, art.font, "BEST", 32, cx, top + 405.0f);
-    draw_text(target, art.font, std::to_string(best), 72, cx, top + 480.0f);
+    const bool record = run.score > run.previous_best;
+    label(record ? "NEW BEST!" : "GAME OVER", 52, cx, 609, record ? accent : ink);
+    const auto score = std::to_string(run.score);
+    label(score, std::min(128u, 720u / static_cast<unsigned>(score.size())), cx, 773, ink);
 
-    const flappy::Medal medal = flappy::medal_for_score(score);
-    if(medal != flappy::Medal::None)
-    {
-        draw_text(target, art.font, flappy::medal_name(medal), 40, cx, top + 580.0f);
+    const auto medal = flappy::medal_for_score(run.score);
+    std::string stats = "BEST " + std::to_string(best);
+    if (medal != flappy::Medal::None) {
+        stats += "  /  ";
+        stats += flappy::medal_name(medal);
     }
+    label(stats, std::min(32u, 730u / static_cast<unsigned>(stats.size())), cx, 915, muted);
+    slab(716, 976, 6, 0, sf::Color(232, 205, 159));
+
+    const int next = flappy::next_skin(best);
+    const int earned = next - flappy::next_skin(run.previous_best);
+    const bool complete = next == flappy::kSkinCount;
+    const int preview = earned || complete ? next - 1 : next;
+    draw_bird(target, art.birds[preview], {cx - 355, 1030, 108, 108}, 0, 0);
+    std::string goal = "ALL SKINS UNLOCKED";
+    if (!complete) {
+        const auto& skin = flappy::skin_at(next);
+        goal = std::string("NEXT ") + skin.name + " AT " + std::to_string(skin.unlock_at);
+    }
+    if (earned > 0) {
+        const std::string reward = earned == 1
+            ? std::string(flappy::skin_at(preview).name) + " UNLOCKED!"
+            : std::to_string(earned) + " SKINS UNLOCKED!";
+        label(reward, 29, cx + 60, 1052, accent);
+    }
+    label(goal, earned ? 24 : 29, cx + 60, earned ? 1116 : 1084, earned ? muted : ink);
 
     draw_button(target, art.font, art.button_green, retry, held == &retry, 32);
-    draw_button(target, art.font, art.button_red,   home,  held == &home,  32);
+    draw_button(target, art.font, art.button_blue, home, held == &home, 32);
 }
 
 void draw_paused(sf::RenderTarget& target, const flappy::Art& art, const flappy::GameTuning& tuning,
@@ -639,13 +681,8 @@ int main() {
     const flappy::Button home_skins       = flappy::centered_button("SKINS",       ui_cx, 1448.0f, kMenuW, button_height(kMenuW));
     const flappy::Button home_settings    = flappy::centered_button("SETTINGS",    ui_cx, 1622.0f, kMenuW, button_height(kMenuW));
 
-    // The results panel is 900 tall centred at 45% of the screen, so it runs
-    // from y=414 to y=1314. A 480-wide button is 128 tall, so these two spans
-    // are 1021..1149 and 1161..1289 — a 12px gap between them and 25px of
-    // panel left underneath. They were 2px apart before, which read as one
-    // squashed control rather than two.
-    const flappy::Button results_retry = flappy::centered_button("RETRY", ui_cx, 1075.0f, kPanelW, button_height(kPanelW));
-    const flappy::Button results_home  = flappy::centered_button("HOME",  ui_cx, 1225.0f, kPanelW, button_height(kPanelW));
+    const flappy::Button results_retry = flappy::centered_button("RETRY", ui_cx - 190, 1250, 350, button_height(350));
+    const flappy::Button results_home  = flappy::centered_button("HOME",  ui_cx + 190, 1250, 350, button_height(350));
 
     const flappy::Button leaderboard_close = flappy::centered_button("CLOSE", ui_cx, 1130.0f, kPanelW, button_height(kPanelW));
 
@@ -656,18 +693,20 @@ int main() {
 
     // The one button that shares the screen with gameplay. Small, tucked into
     // the top-right corner away from where a thumb naturally taps to flap.
+    // Keep the control below the outer display camera without insetting the world.
+#if defined(FLAPPY_IOS)
+    constexpr float kPauseY = 245.0f;
+#else
+    constexpr float kPauseY = 110.0f;
+#endif
     constexpr float kPauseW = 220.0f;
     const flappy::Button play_pause = flappy::centered_button(
         "PAUSE",
         tuning.reference_width - kPauseW * 0.5f - 40.0f,
-        110.0f,
+        kPauseY,
         kPauseW, button_height(kPauseW));
 
-    // The wardrobe grid: four columns, filled left to right.
-    //
-    // Built once from arithmetic rather than fourteen hand-typed rectangles.
-    // Adding a fifteenth skin to the table in app/skin.h needs no change here —
-    // it lands in the next free slot on its own.
+    // Four columns, filled left to right in unlock order.
     std::array<flappy::Button, flappy::kSkinCount> skin_cells;
     {
         constexpr int   kCols    = 4;
@@ -863,7 +902,9 @@ int main() {
         // press landed on it, the press is spoken for. Every other screen has
         // no live buttons during play, so this costs nothing there.
         if (tapped && !held && flappy::accepts_flap(run.screen)) {
-            run.screen = flappy::Screen::Playing;
+            if (run.screen == flappy::Screen::Ready) {
+                run.start(tuning);
+            }
             run.player.flap(tuning);
             audio.flap->play();
         }
@@ -929,6 +970,7 @@ int main() {
                 run.dead_timer -= dt;
                 if(run.dead_timer <= 0.0f)
                 {
+                    run.previous_best = profile.best_standard;
                     if (run.score > profile.best_standard)
                     {
                         profile.best_standard = run.score;
@@ -945,7 +987,7 @@ int main() {
             }
 
             run.player.step(tuning, dt);
-            run.field.step(tuning, dt, flappy::current_scroll_speed(tuning, run.score), flappy::current_gate_gap(tuning, run.score));
+            run.field.step(tuning, dt, run.score);
             // How many fixed steps this run has lasted. Not the animation any
             // more — this is deterministic run state, and it is what a server
             // would check a submitted score against in Milestone 6: a score of
@@ -955,6 +997,7 @@ int main() {
             const int gained = flappy::score_passed_gates(tuning, run.field);
             if(gained > 0 )
             {
+                run.last_score_step = run.step_count;
                 audio.score->play();
             }
             run.score += gained;
@@ -1097,9 +1140,12 @@ int main() {
 
         // The live score belongs to a run in progress. Home and Leaderboard
         // have no run, so a "0" floating there would just be noise.
-        if (flappy::is_in_run(run.screen))
+        if (flappy::is_in_run(run.screen) && run.screen != flappy::Screen::Results)
         {
-            draw_text(window, art.font, std::to_string(run.score), 96, tuning.reference_width * 0.5f, 220.0f);
+            const auto age = run.step_count - run.last_score_step;
+            const float pulse = run.score > 0 && age < 12 ? 1.0f - age / 12.0f : 0.0f;
+            draw_text(window, art.font, std::to_string(run.score), 96, ui_cx, 220.0f,
+                      sf::Color::White, 1.0f + 0.22f * pulse);
         }
 
         if(run.screen == flappy::Screen::Ready)
@@ -1155,7 +1201,7 @@ int main() {
 
         if(run.screen == flappy::Screen::Results)
         {
-            draw_result(window, art, tuning, run.score, profile.best_standard, results_retry, results_home, held);
+            draw_result(window, art, tuning, run, profile.best_standard, results_retry, results_home, held);
         }
 
         if(run.screen == flappy::Screen::Leaderboard)

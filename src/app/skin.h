@@ -2,7 +2,7 @@
 
 namespace flappy {
 
-inline constexpr int kSkinCount = 14;
+inline constexpr int kSkinCount = 16;
 
 // One cosmetic bird.
 //
@@ -26,6 +26,9 @@ const Skin& skin_at(int index);
 
 // Has the player earned this one?
 bool skin_unlocked(int index, int best_score);
+
+// First locked skin, or kSkinCount when the wardrobe is complete.
+int next_skin(int best_score);
 
 // The skin to actually use, given what a profile claims.
 //

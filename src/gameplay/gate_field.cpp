@@ -1,4 +1,5 @@
 #include "gameplay/gate_field.h"
+#include "gameplay/difficulty.h"
 
 namespace flappy {
     void GateField::reset(std::uint32_t seed) {
@@ -25,7 +26,8 @@ namespace flappy {
         }
     }
 
-    void GateField::step(const GameTuning& tuning, float dt, float scroll_speed, float gate_gap) {
+    void GateField::step(const GameTuning& tuning, float dt, int score) {
+        const float scroll_speed = current_scroll_speed(tuning, score);
         for (Gate& gate: gates) {
             if(!gate.active) 
             {
@@ -42,8 +44,9 @@ namespace flappy {
         spawn_timer -= dt;
         if(spawn_timer <= 0.0f)
         {
-            spawn_timer += tuning.spawn_interval;
-            spawn(tuning, gate_gap);
+            // Finish the current countdown before changing the rhythm.
+            spawn_timer += current_spawn_interval(tuning, score);
+            spawn(tuning, current_gate_gap(tuning, score));
         }
     }
 

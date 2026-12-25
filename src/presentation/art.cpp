@@ -44,7 +44,7 @@ bool load_button(ButtonSkin& skin, const std::string& asset_dir, const std::stri
 
 bool Art::load(const std::string& asset_dir) {
     // Each bird atlas holds four frames side by side; we keep the whole strip
-    // and pick a frame with setTextureRect at draw time. All fourteen load at
+    // and pick a frame with setTextureRect at draw time. All sheets load at
     // startup — they are 64x16 each, so the whole set is smaller than one of
     // the backgrounds, and loading on demand would stutter the wardrobe.
     for (int i = 0; i < kSkinCount; ++i) {

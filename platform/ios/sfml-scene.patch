@@ -1,0 +1,113 @@
+--- a/SFAppDelegate.mm
++++ b/SFAppDelegate.mm
+@@ -54,7 +54,10 @@
+ @end
+ 
+ 
++// FlappyAnimals uses a single UIKit scene with a resizable window.
+ @implementation SFAppDelegate
++
++@synthesize window;
+ 
+ @synthesize sfWindow;
+ @synthesize backingScaleFactor;
+@@ -96,10 +99,6 @@
+     // Change the working directory to the resources directory
+     [[NSFileManager defaultManager] changeCurrentDirectoryPath:[[NSBundle mainBundle] resourcePath]];
+ 
+-    // Schedule an indirect call to the user main, so that this call (and the whole
+-    // init sequence) can end, and the default splashscreen can be destroyed
+-    [self performSelector:@selector(runUserMain) withObject:nil afterDelay:0.0];
+-
+     return true;
+ }
+ 
+@@ -234,3 +233,36 @@
+ 
+ 
+ @end
++
++@interface FlappySceneDelegate : NSObject <UIWindowSceneDelegate>
++@property(nonatomic, strong) UIWindow* window;
++@end
++
++@implementation FlappySceneDelegate
++- (void)scene:(UIScene*)scene willConnectToSession:(UISceneSession*)session options:(UISceneConnectionOptions*)options
++{
++    SFAppDelegate* app = [SFAppDelegate getInstance];
++    UIWindowScene* display = static_cast<UIWindowScene*>(scene);
++    if (app.window)
++    {
++        self.window = app.window;
++        self.window.windowScene = display;
++        [self.window makeKeyAndVisible];
++        return;
++    }
++    self.window = [[UIWindow alloc] initWithWindowScene:display];
++    app.window = self.window;
++    app.backingScaleFactor = display.screen.scale;
++    [app performSelector:@selector(runUserMain) withObject:nil afterDelay:0.0];
++}
++
++- (void)sceneWillResignActive:(UIScene*)scene
++{
++    [[SFAppDelegate getInstance] applicationWillResignActive:[UIApplication sharedApplication]];
++}
++
++- (void)sceneDidBecomeActive:(UIScene*)scene
++{
++    [[SFAppDelegate getInstance] applicationDidBecomeActive:[UIApplication sharedApplication]];
++}
++@end
+--- a/WindowImplUIKit.mm
++++ b/WindowImplUIKit.mm
+@@ -58,9 +58,9 @@
+     // Apply the fullscreen flag
+     [UIApplication sharedApplication].statusBarHidden = !(style & Style::Titlebar) || (state == State::Fullscreen);
+ 
+-    // Create the window the size of the screen
+-    const CGRect frame = [UIScreen mainScreen].bounds;
+-    m_window           = [[UIWindow alloc] initWithFrame:frame];
++    // FlappyAnimals uses the scene window, which can differ from the screen.
++    m_window = [SFAppDelegate getInstance].window;
++    const CGRect frame = m_window.bounds;
+     m_hasFocus         = true;
+ 
+     // Assign it to the application delegate
+@@ -126,7 +126,7 @@
+ ////////////////////////////////////////////////////////////
+ Vector2u WindowImplUIKit::getSize() const
+ {
+-    const CGRect physicalFrame = m_window.frame;
++    const CGRect physicalFrame = m_view.bounds;
+     return {static_cast<unsigned int>(physicalFrame.size.width * static_cast<double>(m_backingScale)),
+             static_cast<unsigned int>(physicalFrame.size.height * static_cast<double>(m_backingScale))};
+ }
+--- a/SFViewController.mm
++++ b/SFViewController.mm
+@@ -36,12 +36,20 @@
+ - (void)viewWillTransitionToSize:(CGSize)size
+        withTransitionCoordinator:(nonnull id<UIViewControllerTransitionCoordinator>)coordinator
+ {
+-    if ([SFAppDelegate getInstance].sfWindow)
+-    {
+-        [SFAppDelegate getInstance].sfWindow->forwardEvent(
+-            sf::Event::Resized{{static_cast<unsigned int>(size.width), static_cast<unsigned int>(size.height)}});
+-    }
+     [super viewWillTransitionToSize:size withTransitionCoordinator:coordinator];
+ }
+ 
++// FlappyAnimals reports the final drawable size in pixels after each layout.
++- (void)viewDidLayoutSubviews
++{
++    [super viewDidLayoutSubviews];
++    auto* window = [SFAppDelegate getInstance].sfWindow;
++    if (window)
++    {
++        const auto size = window->getSize();
++        if (size.x && size.y)
++            window->forwardEvent(sf::Event::Resized{size});
++    }
++}
++
+ @end

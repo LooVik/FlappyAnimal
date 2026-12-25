@@ -24,7 +24,9 @@ namespace flappy {
         float min_center = tuning.gate_margin + half_gap;
         float max_center = tuning.reference_height - tuning.gate_margin - half_gap;
 
-        if(has_previous) {
+        if (!has_previous) {
+            min_center = max_center = tuning.reference_height * 0.5f;
+        } else {
             const float reachable_min = last_gap_center - tuning.max_gap_shift;
             const float reachable_max = last_gap_center + tuning.max_gap_shift;
 

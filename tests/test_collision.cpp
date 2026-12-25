@@ -2,7 +2,6 @@
 
 #include "gameplay/collision.h"
 
-using flappy::Gate;
 using flappy::GameTuning;
 using flappy::GateField;
 using flappy::Player;
@@ -82,11 +81,11 @@ TEST_CASE("the 80 percent body forgives a visual clip") {
 
     player.y = gap_top + (body_half + sprite_half) * 0.5f;
 
-    const Gate& gate = field_with_gate(800.0f).gates[0];
-    const Rect  top  = flappy::gate_top_body(tuning, gate);
+    const GateField field = field_with_gate(800.0f);
+    const Rect top = flappy::gate_top_body(tuning, field.gates[0]);
 
     CHECK(flappy::overlaps(flappy::player_sprite(tuning, player), top));  // looks like a hit
-    CHECK_FALSE(flappy::hits_any_gate(tuning, player, field_with_gate(800.0f)));  // isn't one
+    CHECK_FALSE(flappy::hits_any_gate(tuning, player, field));  // isn't one
 }
 
 TEST_CASE("an inactive gate never collides") {
